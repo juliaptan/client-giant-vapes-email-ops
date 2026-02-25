@@ -1,0 +1,165 @@
+{
+  "lastUpdated": "2026-02-24",
+  "brands": {
+    "Giant Vapes": {
+      "latestSummary": {
+        "totalRevenue": 39250,
+        "campaignRevenue": 24100,
+        "flowRevenue": 15150,
+        "campaignShare": 61,
+        "flowShare": 39,
+        "avgOpenRate": 36.8,
+        "revenueDelta": 12.4,
+        "openRateDelta": 1.9
+      },
+      "trend": [
+        {
+          "period": "W1",
+          "revenue": 18400,
+          "campaignRevenue": 10900,
+          "flowRevenue": 7500
+        },
+        {
+          "period": "W2",
+          "revenue": 20150,
+          "campaignRevenue": 12100,
+          "flowRevenue": 8050
+        },
+        {
+          "period": "W3",
+          "revenue": 19400,
+          "campaignRevenue": 11200,
+          "flowRevenue": 8200
+        },
+        {
+          "period": "W4",
+          "revenue": 22600,
+          "campaignRevenue": 13650,
+          "flowRevenue": 8950
+        },
+        {
+          "period": "W5",
+          "revenue": 24850,
+          "campaignRevenue": 15100,
+          "flowRevenue": 9750
+        },
+        {
+          "period": "W6",
+          "revenue": 23900,
+          "campaignRevenue": 14200,
+          "flowRevenue": 9700
+        },
+        {
+          "period": "W7",
+          "revenue": 27150,
+          "campaignRevenue": 16700,
+          "flowRevenue": 10450
+        },
+        {
+          "period": "W8",
+          "revenue": 28900,
+          "campaignRevenue": 17650,
+          "flowRevenue": 11250
+        },
+        {
+          "period": "W9",
+          "revenue": 31200,
+          "campaignRevenue": 18900,
+          "flowRevenue": 12300
+        },
+        {
+          "period": "W10",
+          "revenue": 33550,
+          "campaignRevenue": 20300,
+          "flowRevenue": 13250
+        },
+        {
+          "period": "W11",
+          "revenue": 34900,
+          "campaignRevenue": 21400,
+          "flowRevenue": 13500
+        },
+        {
+          "period": "W12",
+          "revenue": 39250,
+          "campaignRevenue": 24100,
+          "flowRevenue": 15150
+        }
+      ],
+      "campaigns": [
+        {
+          "name": "Weekend Mega Sale",
+          "sent": 52000,
+          "openRate": 39.2,
+          "revenue": 6400
+        },
+        {
+          "name": "New Flavor Drop",
+          "sent": 44000,
+          "openRate": 35.8,
+          "revenue": 5200
+        },
+        {
+          "name": "Bundle Booster",
+          "sent": 38000,
+          "openRate": 34.9,
+          "revenue": 4700
+        },
+        {
+          "name": "Loyalty Early Access",
+          "sent": 31000,
+          "openRate": 41.4,
+          "revenue": 4300
+        },
+        {
+          "name": "Restock Alert",
+          "sent": 27000,
+          "openRate": 37.6,
+          "revenue": 3500
+        }
+      ],
+      "flows": [
+        {
+          "name": "Welcome Flow",
+          "ctr": 6.4,
+          "convRate": 3.6,
+          "revenue": 4900
+        },
+        {
+          "name": "Cart Abandonment",
+          "ctr": 8.2,
+          "convRate": 4.8,
+          "revenue": 5200
+        },
+        {
+          "name": "Browse Abandonment",
+          "ctr": 5.9,
+          "convRate": 3.1,
+          "revenue": 2800
+        },
+        {
+          "name": "Post-Purchase Upsell",
+          "ctr": 4.7,
+          "convRate": 2.9,
+          "revenue": 1450
+        },
+        {
+          "name": "Winback Flow",
+          "ctr": 3.8,
+          "convRate": 2.1,
+          "revenue": 800
+        }
+      ],
+      "targets": {
+        "revenue": 40000,
+        "openRate": 37.0,
+        "flowRevenueShare": 40
+      },
+      "notes": [
+        "Review subject line performance by segment weekly.",
+        "Tag campaigns by offer type to compare results faster.",
+        "Prioritize flow optimization when flow share drops below target."
+      ]
+    }
+  }
+}
