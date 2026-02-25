@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klaviyo Operator Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { --bg:#0b1020; --card:#131b34; --muted:#8ea0c7; --text:#eef3ff; --line:#273256; --good:#44d17f; --warn:#ffca5f; --bad:#ff7070; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui;background:linear-gradient(145deg,#0a1020,#10193a 55%,#0a1020);color:var(--text);padding:24px}
+    .container{max-width:1280px;margin:0 auto}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+    h1{margin:0;font-size:28px}.sub{color:var(--muted);font-size:14px}.badge{padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:#1a2448}
+    .brand-toggle{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+    button.brand{border:1px solid var(--line);background:#172246;color:#d6e0ff;padding:6px 12px;border-radius:999px;cursor:pointer}
+    button.brand.active{background:#2b3f7f;border-color:#5671cb}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+    .card{background:rgba(19,27,52,.92);border:1px solid var(--line);border-radius:14px;padding:14px}
+    .metrics{grid-column:span 12;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .metric .label{color:var(--muted);font-size:12px}.metric .value{font-size:30px;font-weight:700}.metric .delta{font-size:12px}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+    .span-8{grid-column:span 8}.span-4{grid-column:span 4}.span-6{grid-column:span 6}
+    h3{margin:0 0 10px;font-size:15px}.tiny{color:var(--muted);font-size:12px}
+    table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left} th{color:#bed0ff}
+    .pill{padding:4px 8px;border-radius:999px;font-size:11px;font-weight:700}.pill.good{background:#123822}.pill.warn{background:#3d310e}.pill.bad{background:#4a1d1d}
+    .alerts{display:grid;gap:8px}.alert{padding:10px;border-radius:10px;border:1px solid var(--line);font-size:13px}.alert.good{border-color:#245f3a;background:#13271e}.alert.warn{border-color:#6b5120;background:#2d2310}.alert.bad{border-color:#7a3131;background:#321515}
+    ul{margin:0;padding-left:18px} li{margin:5px 0}
+    @media(max-width:960px){.metrics{grid-template-columns:repeat(2,1fr)}.span-8,.span-6,.span-4{grid-column:span 12}}
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="top">
+    <div><h1>Klaviyo Operator Dashboard</h1><div class="sub">Targets, trends, alerts, and campaign/flow health</div></div>
+    <div class="badge" id="lastUpdated">Last updated: —</div>
+  </div>
+  <div class="brand-toggle" id="brandToggle"></div>
+
+  <div class="grid">
+    <div class="metrics" id="metricCards"></div>
+
+    <div class="card span-8"><h3>Revenue Trend + Target</h3><canvas id="revTrend" height="120"></canvas></div>
+    <div class="card span-4"><h3>Revenue Mix</h3><canvas id="mixPie" height="190"></canvas></div>
+
+    <div class="card span-4"><h3>KPI Targets vs Actual</h3><div id="targets"></div></div>
+    <div class="card span-4"><h3>Flow Health</h3><div id="flowHealth"></div></div>
+    <div class="card span-4"><h3>Anomaly Flags</h3><div class="alerts" id="alerts"></div></div>
+
+    <div class="card span-6"><h3>Campaign Leaderboard</h3><table><thead><tr><th>Campaign</th><th>Open</th><th>Revenue</th><th>Status</th></tr></thead><tbody id="leaderRows"></tbody></table></div>
+    <div class="card span-6"><h3>Weekly Operator Notes</h3><ul id="notes"></ul></div>
+  </div>
+</div>
+<script>
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n||0);
+const pct=n=>`${(n||0).toFixed(1)}%`;
+const dlt=n=>`${n>=0?'+':''}${(n||0).toFixed(1)}%`;
+let currentBrand, revChart, pieChart;
+
+fetch('./data.json').then(r=>r.json()).then(data=>{
+  const brands=Object.keys(data.brands||{}); if(!brands.length)return;
+  document.getElementById('lastUpdated').textContent=`Last updated: ${data.lastUpdated||'—'}`;
+  const toggle=document.getElementById('brandToggle');
+  brands.forEach((b,i)=>{const btn=document.createElement('button');btn.className=`brand ${i===0?'active':''}`;btn.textContent=b;btn.onclick=()=>{currentBrand=b;[...toggle.children].forEach(x=>x.classList.remove('active'));btn.classList.add('active');render(data)};toggle.appendChild(btn)});
+  currentBrand=brands[0]; render(data);
+});
+
+function statusClass(v,good=0){ if(v>=good) return 'good'; if(v>=good-10) return 'warn'; return 'bad'; }
+
+function render(data){
+  const b=data.brands[currentBrand]; if(!b)return;
+  const m=b.latestSummary||{}; const t=b.targets||{revenue:0,openRate:0,flowRevenueShare:0};
+  const trend=b.trend||[]; const last=trend.at(-1)||{revenue:0,campaignRevenue:0,flowRevenue:0};
+  const prev=trend.at(-2)||last; const monthBase=trend.at(Math.max(trend.length-5,0))||last;
+  const wow=((last.revenue-prev.revenue)/Math.max(prev.revenue||1,1))*100;
+  const mom=((last.revenue-monthBase.revenue)/Math.max(monthBase.revenue||1,1))*100;
+
+  const cards=[
+    ['Total Revenue',money(m.totalRevenue),`WoW ${dlt(wow)} · MoM ${dlt(mom)}`,statusClass(wow,0)],
+    ['Avg Open Rate',pct(m.avgOpenRate),`vs target ${pct(t.openRate)}`,statusClass(m.avgOpenRate-t.openRate,0)],
+    ['Campaign Revenue',money(m.campaignRevenue),`${m.campaignShare||0}% share`,'good'],
+    ['Flow Revenue',money(m.flowRevenue),`${m.flowShare||0}% share`,'good']
+  ];
+  document.getElementById('metricCards').innerHTML=cards.map(c=>`<div class='card metric'><div class='label'>${c[0]}</div><div class='value'>${c[1]}</div><div class='delta ${c[3]}'>${c[2]}</div></div>`).join('');
+
+  const labels=trend.map(x=>x.period), totals=trend.map(x=>x.revenue), campaign=trend.map(x=>x.campaignRevenue), flow=trend.map(x=>x.flowRevenue), targetLine=labels.map(()=>t.revenue||0);
+  revChart?.destroy();
+  revChart=new Chart(document.getElementById('revTrend'),{type:'line',data:{labels,datasets:[
+    {label:'Total Revenue',data:totals,borderColor:'#8ca9ff',backgroundColor:'#8ca9ff22',fill:true,tension:.25},
+    {label:'Campaign',data:campaign,borderColor:'#7de3a5',tension:.25},
+    {label:'Flow',data:flow,borderColor:'#ffc16a',tension:.25},
+    {label:'Revenue Target',data:targetLine,borderColor:'#ff7070',borderDash:[6,5],tension:0}
+  ]},options:{plugins:{legend:{labels:{color:'#d9e4ff'}}},scales:{x:{ticks:{color:'#9eb0dd'},grid:{color:'#1f2b53'}},y:{ticks:{color:'#9eb0dd',callback:v=>`$${Math.round(v/1000)}k`},grid:{color:'#1f2b53'}}}}});
+
+  pieChart?.destroy();
+  pieChart=new Chart(document.getElementById('mixPie'),{type:'doughnut',data:{labels:['Campaign','Flow'],datasets:[{data:[m.campaignRevenue||0,m.flowRevenue||0],backgroundColor:['#7de3a5','#ffc16a']}]},options:{plugins:{legend:{labels:{color:'#d9e4ff'}}}}});
+
+  const targetRows=[
+    ['Revenue',money(m.totalRevenue),money(t.revenue),m.totalRevenue-(t.revenue||0)],
+    ['Open Rate',pct(m.avgOpenRate),pct(t.openRate),m.avgOpenRate-(t.openRate||0)],
+    ['Flow Share',pct(m.flowShare),pct(t.flowRevenueShare),m.flowShare-(t.flowRevenueShare||0)]
+  ];
+  document.getElementById('targets').innerHTML=`<table><thead><tr><th>Metric</th><th>Actual</th><th>Target</th><th>Gap</th></tr></thead><tbody>${targetRows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class='${r[3]>=0?'good':'bad'}'>${r[0]==='Revenue'?money(r[3]):dlt(r[3])}</td></tr>`).join('')}</tbody></table>`;
+
+  const fh=(b.flows||[]).slice(0,5).map(f=>{const score=(f.ctr*0.4+f.convRate*0.6);const cls=score>=5?'good':score>=3.5?'warn':'bad';return `<tr><td>${f.name}</td><td>${pct(f.ctr)}</td><td>${pct(f.convRate)}</td><td><span class='pill ${cls}'>${cls.toUpperCase()}</span></td></tr>`}).join('')||"<tr><td colspan='4'>No flow data</td></tr>";
+  document.getElementById('flowHealth').innerHTML=`<table><thead><tr><th>Flow</th><th>CTR</th><th>Conv</th><th>Health</th></tr></thead><tbody>${fh}</tbody></table>`;
+
+  const sorted=[...(b.campaigns||[])].sort((a,b)=>b.revenue-a.revenue);
+  const top=sorted.slice(0,3), bottom=sorted.slice(-2).reverse();
+  document.getElementById('leaderRows').innerHTML=[...top,...bottom].map(c=>{const isTop=top.includes(c);return `<tr><td>${c.name}</td><td>${pct(c.openRate)}</td><td>${money(c.revenue)}</td><td><span class='pill ${isTop?'good':'warn'}'>${isTop?'TOP':'NEEDS ATTN'}</span></td></tr>`}).join('')||"<tr><td colspan='4'>No campaign data</td></tr>";
+
+  const alerts=[];
+  if(wow<-15) alerts.push(['bad',`Revenue dropped ${dlt(wow)} WoW`]);
+  if(m.avgOpenRate<t.openRate) alerts.push(['warn',`Open rate below target by ${dlt(m.avgOpenRate-t.openRate)}`]);
+  if((m.flowShare||0)<(t.flowRevenueShare||0)-5) alerts.push(['warn',`Flow revenue share under target`]);
+  if(!alerts.length) alerts.push(['good','No critical anomalies this period']);
+  document.getElementById('alerts').innerHTML=alerts.map(a=>`<div class='alert ${a[0]}'>${a[1]}</div>`).join('');
+
+  const notes=(b.notes&&b.notes.length?b.notes:[
+    'Watch open-rate dips after large discount campaigns.',
+    'Keep cart recovery and welcome flow revenue above 40% of flow total.',
+    'Document what changed this week (offer, list segment, send time).'
+  ]);
+  document.getElementById('notes').innerHTML=notes.map(n=>`<li>${n}</li>`).join('');
+}
+</script>
+</body>
+</html>
